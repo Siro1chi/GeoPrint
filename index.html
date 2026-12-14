@@ -150,10 +150,22 @@
     import { getFirestore, collection, addDoc, getDocs, deleteDoc, doc, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
     import { getStorage, ref, uploadBytesResumable, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
     import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-
-    // =========================================================================
-    // ВСТАВЬТЕ СЮДА ВАШИ ДАННЫЕ ИЗ КОНСОЛИ FIREBASE (Project Settings -> Web App)
-    // =========================================================================
+    import { initializeApp } from "firebase/app";
+    // TODO: Add SDKs for Firebase products that you want to use
+    // https://firebase.google.com/docs/web/setup#available-libraries
+    
+    // Your web app's Firebase configuration
+    const firebaseConfig = {
+      apiKey: "AIzaSyDRUo10DQCWdyqRWLD3qLae_7aPi4j6f-k",
+      authDomain: "geoprint-40654.firebaseapp.com",
+      projectId: "geoprint-40654",
+      storageBucket: "geoprint-40654.firebasestorage.app",
+      messagingSenderId: "35486566645",
+      appId: "1:35486566645:web:288d50c764a83122f61dbc"
+    };
+    
+    // Initialize Firebase
+    const app = initializeApp(firebaseConfig);
     const firebaseConfig = {
         apiKey: "ВАШ_API_KEY",
         authDomain: "ВАШ_ПРОЕКТ.firebaseapp.com",
@@ -163,7 +175,6 @@
         appId: "ВАШ_APP_ID"
     };
 
-    const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
     const storage = getStorage(app);
     const auth = getAuth(app);
