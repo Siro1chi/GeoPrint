@@ -8,36 +8,30 @@
         * { box-sizing: border-box; }
         body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; background: #f0f2f5; color: #1c1e21; margin: 0; padding: 0; }
         
-        /* Шапка */
         .topbar { display: flex; justify-content: space-between; align-items: center; padding: 14px 24px; background: #ffffff; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
         .brand { font-weight: 700; font-size: 18px; color: #111; }
-        .badge { font-size: 12px; color: #57606a; background: #f6f8fa; padding: 5px 10px; border-radius: 6px; border: 1px solid #d0d7de; }
+        .badge { font-size: 12px; color: #0f5132; background: #d1e7dd; padding: 5px 10px; border-radius: 6px; font-weight: 600; }
 
-        /* Основной контейнер */
         .container { max-width: 580px; margin: 28px auto; background: #fff; padding: 28px; border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.06); }
         h2 { margin-top: 0; font-size: 22px; margin-bottom: 18px; }
         label { display: block; margin-top: 16px; font-weight: 600; font-size: 14px; }
         input[type="text"], select, textarea { width: 100%; padding: 11px; margin-top: 6px; border: 1px solid #ccd0d5; border-radius: 8px; font-size: 15px; }
         input:focus, select:focus, textarea:focus { outline: none; border-color: #0066ff; }
 
-        /* Зона загрузки файлов */
         .file-box { border: 2px dashed #0066ff; padding: 22px; text-align: center; border-radius: 10px; margin-top: 8px; background: #f5f9ff; }
         .file-box input { width: 100%; cursor: pointer; }
         .note { font-size: 12px; color: #606770; margin-top: 8px; line-height: 1.4; }
         .file-info { font-size: 13px; color: #0052cc; font-weight: 600; margin-top: 8px; }
 
-        /* Прогресс бар */
         .progress-wrap { display: none; margin-top: 16px; }
         .progress-bar { width: 100%; height: 10px; background: #e4e6eb; border-radius: 5px; overflow: hidden; }
         .progress-fill { height: 100%; width: 0%; background: #0066ff; transition: width 0.2s; }
         .status-text { font-size: 13px; color: #444; margin-top: 6px; text-align: center; }
 
-        /* Кнопка */
         .btn-primary { width: 100%; margin-top: 22px; padding: 14px; background: #0066ff; color: #fff; border: none; border-radius: 8px; font-size: 16px; font-weight: 600; cursor: pointer; transition: 0.2s; }
         .btn-primary:hover { background: #0052cc; }
         .btn-primary:disabled { background: #99c2ff; cursor: not-allowed; }
 
-        /* Уведомления */
         .alert { padding: 14px; border-radius: 8px; margin-bottom: 18px; font-size: 14px; display: none; }
         .alert-success { background: #d1e7dd; color: #0f5132; border: 1px solid #badbcc; }
         .alert-error { background: #f8d7da; color: #842029; border: 1px solid #f5c2c7; }
@@ -81,7 +75,7 @@
         <label>Прикрепите файлы (оригиналы без сжатия) *</label>
         <div class="file-box">
             <input type="file" id="fileInput" multiple required accept="image/*,.pdf,.psd,.tif,.tiff,.cdr,.ai">
-            <div class="note">Поддерживаются любые форматы (PNG, JPG, TIFF, PDF, PSD). Лимит Telegram — до 50 МБ на каждый файл.</div>
+            <div class="note">Поддерживаются любые форматы (PNG, JPG, TIFF, PDF, PSD). До 35 МБ на каждый файл.</div>
             <div id="fileInfo" class="file-info"></div>
         </div>
 
@@ -98,9 +92,9 @@
 </div>
 
 <script>
-    const BOT_TOKEN = "9052354509:AAHugXe3Ged3HyItl4S-QSeD7YltLIxDMf0";
-    // Впишите ваш числовой Chat ID вместо заглушки ниже (узнать можно через @userinfobot)
-    const CHAT_ID = "ВСТАВЬТЕ_ВАШ_CHAT_ID";
+    // ВСТАВЬТЕ СЮДА ССЫЛКУ ВЕБ-ПРИЛОЖЕНИЯ ИЗ GOOGLE APPS SCRIPT
+    const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbw7WeyejDbSb3S_e-Ysw2DU05iXh-UABfun-gmxisVxkqzM-ePNbVjz83UtB2LaCC97/exec";
+
 
     const fileInput = document.getElementById('fileInput');
     const fileInfo = document.getElementById('fileInfo');
@@ -111,7 +105,7 @@
     const statusText = document.getElementById('statusText');
     const alertBox = document.getElementById('alertBox');
 
-    const MAX_FILE_SIZE = 50 * 1024 * 1024;
+    const MAX_FILE_SIZE = 35 * 1024 * 1024; // 35 МБ на один файл
 
     fileInput.addEventListener('change', () => {
         if (!fileInput.files.length) {
@@ -130,11 +124,23 @@
         
         if (hasOversize) {
             fileInfo.style.color = '#dc3545';
-            fileInfo.textContent += ' — Один из файлов больше 50 МБ (лимит Telegram)!';
+            fileInfo.textContent += ' — Один из файлов больше 35 МБ!';
         } else {
             fileInfo.style.color = '#0052cc';
         }
     });
+
+    function fileToBase64(file) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => {
+                const base64String = reader.result.split(',')[1];
+                resolve(base64String);
+            };
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+        });
+    }
 
     orderForm.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -149,7 +155,7 @@
 
         for (const f of files) {
             if (f.size > MAX_FILE_SIZE) {
-                showAlert(`Файл "${f.name}" весит больше 50 МБ. Telegram не примет файл такого размера.`, 'error');
+                showAlert(`Файл "${f.name}" весит больше 35 МБ. Пожалуйста, выберите файл меньшего размера.`, 'error');
                 return;
             }
         }
@@ -158,69 +164,40 @@
         alertBox.style.display = 'none';
         progressWrap.style.display = 'block';
         progressFill.style.width = '5%';
-        statusText.textContent = 'Отправка данных заказа...';
+
+        const now = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        const datePrefix = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}`;
+        const safeClient = name.replace(/[^a-zA-Zа-яА-Я0-9_-]/g, '_');
+        const orderFolder = `${datePrefix}_${safeClient}`;
 
         try {
-            let targetChatId = CHAT_ID.trim();
-
-            // Если Chat ID не вписан вручную, пробуем найти его автоматически из последнего сообщения боту
-            if (!targetChatId || targetChatId === "ВСТАВЬТЕ_ВАШ_CHAT_ID") {
-                const updResp = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/getUpdates`);
-                const updData = await updResp.json();
-                if (updData.ok && updData.result && updData.result.length > 0) {
-                    const lastMsg = updData.result[updData.result.length - 1];
-                    const chatObj = lastMsg.message || lastMsg.channel_post || lastMsg.my_chat_member;
-                    if (chatObj && chatObj.chat) {
-                        targetChatId = String(chatObj.chat.id);
-                    }
-                }
-            }
-
-            if (!targetChatId || targetChatId === "ВСТАВЬТЕ_ВАШ_CHAT_ID") {
-                throw new Error('Откройте вашего бота в Telegram, нажмите «Запустить» (/start) и попробуйте снова (либо впишите свой Chat ID в код).');
-            }
-
-            const messageText = 
-                `<b>Новый заказ — GeoPrint</b>\n\n` +
-                `<b>Клиент:</b> ${escapeHtml(name)}\n` +
-                `<b>Контакт:</b> ${escapeHtml(contact)}\n` +
-                `<b>Изделие:</b> ${escapeHtml(product)}\n` +
-                `<b>Комментарий:</b> ${comment ? escapeHtml(comment) : 'нет'}\n` +
-                `<b>Файлов прикреплено:</b> ${files.length} шт.`;
-
-            const msgResp = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    chat_id: targetChatId,
-                    text: messageText,
-                    parse_mode: 'HTML'
-                })
-            });
-
-            const msgData = await msgResp.json();
-            if (!msgData.ok) {
-                throw new Error(msgData.description || 'Ошибка отправки сообщения в Telegram');
-            }
-
             for (let i = 0; i < files.length; i++) {
                 const file = files[i];
-                statusText.textContent = `Передача файла ${i + 1} из ${files.length}: ${file.name}...`;
-                progressFill.style.width = Math.round(((i + 0.5) / files.length) * 100) + '%';
+                statusText.textContent = `Загрузка файла ${i + 1} из ${files.length}: ${file.name}...`;
+                progressFill.style.width = Math.round(((i + 0.3) / files.length) * 100) + '%';
 
-                const formData = new FormData();
-                formData.append('chat_id', targetChatId);
-                formData.append('document', file, file.name);
-                formData.append('caption', `Макет к заказу: ${name} (${product})`);
+                const base64Data = await fileToBase64(file);
 
-                const docResp = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendDocument`, {
+                const payload = {
+                    orderFolder: orderFolder,
+                    name: name,
+                    contact: contact,
+                    product: product,
+                    comment: comment,
+                    fileName: file.name,
+                    mimeType: file.type || 'application/octet-stream',
+                    fileData: base64Data
+                };
+
+                const resp = await fetch(GOOGLE_SCRIPT_URL, {
                     method: 'POST',
-                    body: formData
+                    body: JSON.stringify(payload)
                 });
 
-                const docData = await docResp.json();
-                if (!docData.ok) {
-                    throw new Error(`Ошибка при загрузке ${file.name}: ${docData.description}`);
+                const result = await resp.json();
+                if (result.status !== 'ok') {
+                    throw new Error(result.message || 'Ошибка сохранения на Google Диск');
                 }
 
                 progressFill.style.width = Math.round(((i + 1) / files.length) * 100) + '%';
@@ -229,12 +206,12 @@
             orderForm.reset();
             fileInfo.textContent = '';
             progressWrap.style.display = 'none';
-            showAlert('Заказ успешно отправлен! Оригиналы файлов переданы в исходном разрешении. Мы скоро свяжемся с вами.', 'success');
+            showAlert('Заказ принят! Оригиналы файлов сохранены в исходном качестве. Мы скоро свяжемся с вами.', 'success');
 
         } catch (err) {
             console.error(err);
             progressWrap.style.display = 'none';
-            showAlert('Не удалось отправить заказ: ' + err.message, 'error');
+            showAlert('Ошибка при отправке: ' + err.message, 'error');
         } finally {
             submitBtn.disabled = false;
         }
@@ -244,10 +221,6 @@
         alertBox.className = 'alert ' + (type === 'success' ? 'alert-success' : 'alert-error');
         alertBox.textContent = text;
         alertBox.style.display = 'block';
-    }
-
-    function escapeHtml(str) {
-        return str.replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
     }
 </script>
 
