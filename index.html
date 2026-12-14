@@ -65,8 +65,8 @@
 <div class="topbar">
     <div class="brand">GeoPrint • Прием заказов</div>
     <div>
-        <button id="openAdminModalBtn" class="admin-btn">Вход для персонала</button>
-        <button id="logoutAdminBtn" class="admin-btn" style="display: none;">Выйти из админки</button>
+        <button type="button" id="openAdminModalBtn" class="admin-btn" onclick="document.getElementById('loginModal').style.display='flex'">Вход для персонала</button>
+        <button type="button" id="logoutAdminBtn" class="admin-btn" style="display: none;">Выйти из админки</button>
     </div>
 </div>
 
@@ -121,7 +121,7 @@
 <div id="adminView" class="container admin-container" style="display: none;">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
         <h2 style="margin: 0;">Входящие заказы</h2>
-        <button id="refreshOrdersBtn" class="admin-btn">Обновить список</button>
+        <button type="button" id="refreshOrdersBtn" class="admin-btn">Обновить список</button>
     </div>
     <div id="ordersList">Загрузка заказов...</div>
 </div>
@@ -131,7 +131,7 @@
     <div class="modal">
         <div class="modal-header">
             <h3 style="margin: 0;">Доступ администратора</h3>
-            <button id="closeModalBtn" class="modal-close">&times;</button>
+            <button type="button" id="closeModalBtn" class="modal-close" onclick="document.getElementById('loginModal').style.display='none'">&times;</button>
         </div>
         <div id="loginError" class="alert alert-error" style="margin-bottom: 10px;">Неверный логин или пароль</div>
         <form id="loginForm">
@@ -144,15 +144,16 @@
     </div>
 </div>
 
+<!-- ПОДКЛЮЧЕНИЕ FIREBASE SDK v10 (Firestore, Storage, Auth) -->
 <script type="module">
-    import { initializeApp } from "https://gstatic.com";
-    import { getFirestore, collection, addDoc, getDocs, deleteDoc, doc, query, orderBy, serverTimestamp } from "https://gstatic.com";
-    import { getStorage, ref, uploadBytesResumable, getDownloadURL, deleteObject } from "https://gstatic.com";
-    import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://gstatic.com";
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getFirestore, collection, addDoc, getDocs, deleteDoc, doc, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { getStorage, ref, uploadBytesResumable, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
+    import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
     const firebaseConfig = {
         apiKey: "AIzaSyDRUo10DQCWdyqRWLD3qLae_7aPi4j6f-k",
-        authDomain: "https://firebaseapp.com",
+        authDomain: "geoprint-40654.firebaseapp.com",
         projectId: "geoprint-40654",
         storageBucket: "geoprint-40654.firebasestorage.app",
         messagingSenderId: "35486566645",
@@ -164,7 +165,6 @@
     const storage = getStorage(app);
     const auth = getAuth(app);
 
-    // Элементы интерфейса
     const userView = document.getElementById('userView');
     const adminView = document.getElementById('adminView');
     const loginModal = document.getElementById('loginModal');
@@ -175,7 +175,6 @@
     const loginError = document.getElementById('loginError');
     const loginSubmitBtn = document.getElementById('loginSubmitBtn');
 
-    // Отслеживание состояния авторизации через Firebase Auth
     onAuthStateChanged(auth, (user) => {
         if (user) {
             userView.style.display = 'none';
@@ -205,7 +204,6 @@
         let login = document.getElementById('adminLoginInput').value.trim();
         const pass = document.getElementById('adminPassInput').value.trim();
 
-        // Если введен короткий логин без @, автоматически подставляем @print.local
         if (!login.includes('@')) {
             login = login.toLowerCase() + '@print.local';
         }
@@ -220,7 +218,7 @@
             loginForm.reset();
         } catch (err) {
             console.error(err);
-            loginError.textContent = 'Неверный логин или пароль';
+            loginError.textContent = 'Ошибка: ' + (err.code || 'Неверный логин или пароль');
             loginError.style.display = 'block';
         } finally {
             loginSubmitBtn.disabled = false;
@@ -232,7 +230,6 @@
         await signOut(auth);
     });
 
-    // Отправка заказа пользователем
     const orderForm = document.getElementById('orderForm');
     const submitBtn = document.getElementById('submitBtn');
     const progressWrap = document.getElementById('progressWrap');
@@ -311,14 +308,13 @@
             console.error(err);
             progressWrap.style.display = 'none';
             userAlert.className = 'alert alert-error';
-            userAlert.textContent = 'Ошибка при отправке. Проверьте настройки Firebase или правила доступа.';
+            userAlert.textContent = 'Ошибка при отправке: ' + (err.message || 'Проверьте настройки Firebase.');
             userAlert.style.display = 'block';
         } finally {
             submitBtn.disabled = false;
         }
     });
 
-    // Загрузка списка заказов в админке
     document.getElementById('refreshOrdersBtn').addEventListener('click', loadOrders);
 
     async function loadOrders() {
@@ -353,7 +349,7 @@
                             <div class="order-title">${escapeHtml(data.name)} — ${escapeHtml(data.contact)}</div>
                             <div class="order-date">${escapeHtml(data.dateStr || '')}</div>
                         </div>
-                        <button class="btn-danger" data-id="${docSnap.id}">Удалить</button>
+                        <button type="button" class="btn-danger" data-id="${docSnap.id}">Удалить</button>
                     </div>
                     <div class="order-row"><strong>Изделие:</strong> ${escapeHtml(data.product)}</div>
                     ${data.comment ? `<div class="order-row"><strong>Комментарий:</strong> ${escapeHtml(data.comment)}</div>` : ''}
@@ -386,7 +382,7 @@
             });
         } catch (err) {
             console.error(err);
-            ordersList.innerHTML = '<div class="alert alert-error" style="display:block;">Ошибка загрузки заказов. Убедитесь, что в Firebase включен Authentication и применены правила.</div>';
+            ordersList.innerHTML = '<div class="alert alert-error" style="display:block;">Ошибка загрузки заказов: ' + escapeHtml(err.message || '') + '</div>';
         }
     }
 
