@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GeoPrint — Загрузка макетов и фото на печать</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; background: #f0f2f5; color: #1c1e21; margin: 0; padding: 0; }
+        
+        /* Шапка с кнопкой админа */
+        .topbar { display: flex; justify-content: space-between; align-items: center; padding: 14px 24px; background: #ffffff; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+        .brand { font-weight: 700; font-size: 18px; color: #111; }
+        .admin-btn { background: transparent; border: 1px solid #d0d7de; color: #57606a; padding: 6px 14px; border-radius: 6px; font-size: 13px; cursor: pointer; transition: 0.2s; }
+        .admin-btn:hover { background: #f6f8fa; color: #111; border-color: #8c959f; }
+
+        /* Основной контейнер */
+        .container { max-width: 580px; margin: 28px auto; background: #fff; padding: 28px; border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.06); }
+        .admin-container { max-width: 900px; }
+        h2 { margin-top: 0; font-size: 22px; margin-bottom: 18px; }
+        label { display: block; margin-top: 16px; font-weight: 600; font-size: 14px; }
+        input[type="text"], input[type="password"], select, textarea { width: 100%; padding: 11px; margin-top: 6px; border: 1px solid #ccd0d5; border-radius: 8px; font-size: 15px; }
+        input:focus, select:focus, textarea:focus { outline: none; border-color: #0066ff; }
+
+        /* Зона загрузки файлов */
+        .file-box { border: 2px dashed #0066ff; padding: 22px; text-align: center; border-radius: 10px; margin-top: 8px; background: #f5f9ff; }
+        .file-box input { width: 100%; cursor: pointer; }
+        .note { font-size: 12px; color: #606770; margin-top: 8px; line-height: 1.4; }
+
+        /* Кнопки */
+        .btn-primary { width: 100%; margin-top: 22px; padding: 14px; background: #0066ff; color: #fff; border: none; border-radius: 8px; font-size: 16px; font-weight: 600; cursor: pointer; transition: 0.2s; }
+        .btn-primary:hover { background: #0052cc; }
+        .btn-primary:disabled { background: #99c2ff; cursor: not-allowed; }
+        .btn-danger { background: #dc3545; color: #fff; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+        .btn-danger:hover { background: #b02a37; }
+
+        /* Прогресс бар и статусы */
+        .progress-wrap { display: none; margin-top: 16px; }
+        .progress-bar { width: 100%; height: 10px; background: #e4e6eb; border-radius: 5px; overflow: hidden; }
+        .progress-fill { height: 100%; width: 0%; background: #0066ff; transition: width 0.2s; }
+        .status-text { font-size: 13px; color: #444; margin-top: 6px; text-align: center; }
+        .alert { padding: 14px; border-radius: 8px; margin-bottom: 18px; font-size: 14px; display: none; }
+        .alert-success { background: #d1e7dd; color: #0f5132; border: 1px solid #badbcc; }
+        .alert-error { background: #f8d7da; color: #842029; border: 1px solid #f5c2c7; }
+
+        /* Модальное окно входа */
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; z-index: 1000; }
+        .modal { background: #fff; padding: 24px; border-radius: 12px; width: 90%; max-width: 360px; box-shadow: 0 8px 24px rgba(0,0,0,0.15); }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        .modal-close { background: none; border: none; font-size: 20px; cursor: pointer; color: #666; }
+
+        /* Карточки заказов в админке */
+        .order-card { border: 1px solid #e1e4e8; border-radius: 10px; padding: 16px; margin-bottom: 16px; background: #fafbfc; }
+        .order-top { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid #eaecef; padding-bottom: 10px; margin-bottom: 10px; }
+        .order-title { font-weight: 700; font-size: 16px; }
+        .order-date { font-size: 12px; color: #666; }
+        .order-row { margin: 6px 0; font-size: 14px; }
+        .file-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+        .file-link { display: inline-block; padding: 7px 12px; background: #e7f1ff; color: #0052cc; text-decoration: none; border-radius: 6px; font-size: 13px; font-weight: 600; }
+        .file-link:hover { background: #d0e3ff; }
+    </style>
+</head>
+<body>
+
+<div class="topbar">
+    <div class="brand">GeoPrint • Прием заказов</div>
+    <div>
+        <button id="openAdminModalBtn" class="admin-btn">Вход для персонала</button>
+        <button id="logoutAdminBtn" class="admin-btn" style="display: none;">Выйти из админки</button>
+    </div>
+</div>
+
+<!-- ПОЛЬЗОВАТЕЛЬСКОЕ ОКНО -->
+<div id="userView" class="container">
+    <h2>Отправить фото или макет на печать</h2>
+    <div id="userAlert" class="alert"></div>
+
+    <form id="orderForm">
+        <label>Ваше имя *</label>
+        <input type="text" id="clientName" required placeholder="Например: Алексей">
+
+        <label>Телефон или Telegram для связи *</label>
+        <input type="text" id="clientContact" required placeholder="+7 999 000-00-00 или @username">
+
+        <label>Выберите изделие *</label>
+        <select id="productSelect" required>
+            <option value="Пазл маленький обычный (А5, 63 эл.) — 150 ₽">Пазл маленький обычный (А5, 63 элемента) — 150 ₽</option>
+            <option value="Пазл маленький магнитный (А5, 80 эл.) — 200 ₽">Пазл маленький магнитный (А5, 80 элементов) — 200 ₽</option>
+            <option value="Пазл большой обычный (А4, 120 эл.) — 250 ₽">Пазл большой обычный (А4, 120 элементов) — 250 ₽</option>
+            <option value="Пазл большой магнитный (А4) — 300 ₽">Пазл большой магнитный (А4) — 300 ₽</option>
+            <option value="Коврик для мыши (235x196x3 мм) — 200 ₽">Коврик для мыши прямоугольный (235x196x3 мм) — 200 ₽</option>
+            <option value="Магнит керамический (5x7 см) — 250 ₽">Магнит на холодильник керамический (5x7 см) — 250 ₽</option>
+            <option value="Елочный шар белый со вставкой (8 см) — 350 ₽">Елочный шар белый со вставкой (8 см) — 350 ₽</option>
+            <option value="Елочный шар прозрачный с мишурой (8 см) — 350 ₽">Елочный шар прозрачный с золотой мишурой (8 см) — 350 ₽</option>
+            <option value="Елочный шар «Снежинка» — 400 ₽">Елочный шар «Снежинка» — 400 ₽</option>
+            <option value="Футболка унисекс белая (размер 46) — 1000 ₽">Футболка унисекс белая — размер 46 — 1000 ₽</option>
+            <option value="Футболка унисекс белая (размер 48) — 1000 ₽">Футболка унисекс белая — размер 48 — 1000 ₽</option>
+            <option value="Лонгслив белый (размер 46) — 1200 ₽">Лонгслив белый — размер 46 — 1200 ₽</option>
+            <option value="Лонгслив белый (размер 48) — 1200 ₽">Лонгслив белый — размер 48 — 1200 ₽</option>
+        </select>
+
+        <label>Прикрепите файлы (оригиналы без сжатия) *</label>
+        <div class="file-box">
+            <input type="file" id="fileInput" multiple required accept="image/*,.pdf,.psd,.tif,.tiff,.cdr,.ai">
+            <div class="note">Поддерживаются любые форматы (PNG, JPG, TIFF, PDF, PSD). Файлы передаются напрямую в исходном разрешении.</div>
+        </div>
+
+        <label>Комментарий к заказу</label>
+        <textarea id="orderComment" rows="3" placeholder="Количество штук, пожелания по расположению или надписи..."></textarea>
+
+        <div id="progressWrap" class="progress-wrap">
+            <div class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
+            <div id="statusText" class="status-text">Подготовка к загрузке...</div>
+        </div>
+
+        <button type="submit" id="submitBtn" class="btn-primary">Отправить в работу</button>
+    </form>
+</div>
+
+<!-- АДМИН-ПАНЕЛЬ -->
+<div id="adminView" class="container admin-container" style="display: none;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+        <h2 style="margin: 0;">Входящие заказы</h2>
+        <button id="refreshOrdersBtn" class="admin-btn">Обновить список</button>
+    </div>
+    <div id="ordersList">Загрузка заказов...</div>
+</div>
+
+<!-- МОДАЛЬНОЕ ОКНО АВТОРИЗАЦИИ -->
+<div id="loginModal" class="modal-overlay">
+    <div class="modal">
+        <div class="modal-header">
+            <h3 style="margin: 0;">Доступ администратора</h3>
+            <button id="closeModalBtn" class="modal-close">&times;</button>
+        </div>
+        <div id="loginError" class="alert alert-error" style="margin-bottom: 10px;">Неверный логин или пароль</div>
+        <form id="loginForm">
+            <label style="margin-top: 8px;">Логин</label>
+            <input type="text" id="adminLoginInput" required autocomplete="username" placeholder="Siroichi">
+            <label>Пароль</label>
+            <input type="password" id="adminPassInput" required autocomplete="current-password">
+            <button type="submit" id="loginSubmitBtn" class="btn-primary" style="margin-top: 16px;">Войти</button>
+        </form>
+    </div>
+</div>
+
+<!-- ПОДКЛЮЧЕНИЕ FIREBASE SDK v10 (Firestore, Storage, Auth) -->
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getFirestore, collection, addDoc, getDocs, deleteDoc, doc, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { getStorage, ref, uploadBytesResumable, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
+    import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+    // =========================================================================
+    // ВСТАВЬТЕ СЮДА ВАШИ ДАННЫЕ ИЗ КОНСОЛИ FIREBASE (Project Settings -> Web App)
+    // =========================================================================
+    const firebaseConfig = {
+        apiKey: "ВАШ_API_KEY",
+        authDomain: "ВАШ_ПРОЕКТ.firebaseapp.com",
+        projectId: "ВАШ_PROJECT_ID",
+        storageBucket: "ВАШ_ПРОЕКТ.appspot.com",
+        messagingSenderId: "ВАШ_SENDER_ID",
+        appId: "ВАШ_APP_ID"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const storage = getStorage(app);
+    const auth = getAuth(app);
+
+    // Элементы интерфейса
+    const userView = document.getElementById('userView');
+    const adminView = document.getElementById('adminView');
+    const loginModal = document.getElementById('loginModal');
+    const openAdminModalBtn = document.getElementById('openAdminModalBtn');
+    const logoutAdminBtn = document.getElementById('logoutAdminBtn');
+    const closeModalBtn = document.getElementById('closeModalBtn');
+    const loginForm = document.getElementById('loginForm');
+    const loginError = document.getElementById('loginError');
+    const loginSubmitBtn = document.getElementById('loginSubmitBtn');
+
+    // Отслеживание состояния авторизации через Firebase Auth
+    onAuthStateChanged(auth, (user) => {
+        if (user) {
+            userView.style.display = 'none';
+            adminView.style.display = 'block';
+            openAdminModalBtn.style.display = 'none';
+            logoutAdminBtn.style.display = 'inline-block';
+            loadOrders();
+        } else {
+            adminView.style.display = 'none';
+            userView.style.display = 'block';
+            logoutAdminBtn.style.display = 'none';
+            openAdminModalBtn.style.display = 'inline-block';
+        }
+    });
+
+    openAdminModalBtn.addEventListener('click', () => {
+        loginError.style.display = 'none';
+        loginModal.style.display = 'flex';
+    });
+
+    closeModalBtn.addEventListener('click', () => {
+        loginModal.style.display = 'none';
+    });
+
+    loginForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        let login = document.getElementById('adminLoginInput').value.trim();
+        const pass = document.getElementById('adminPassInput').value.trim();
+
+        // Если введен короткий логин без @, автоматически подставляем @print.local
+        if (!login.includes('@')) {
+            login = login.toLowerCase() + '@print.local';
+        }
+
+        loginSubmitBtn.disabled = true;
+        loginSubmitBtn.textContent = 'Проверка...';
+        loginError.style.display = 'none';
+
+        try {
+            await signInWithEmailAndPassword(auth, login, pass);
+            loginModal.style.display = 'none';
+            loginForm.reset();
+        } catch (err) {
+            console.error(err);
+            loginError.textContent = 'Неверный логин или пароль';
+            loginError.style.display = 'block';
+        } finally {
+            loginSubmitBtn.disabled = false;
+            loginSubmitBtn.textContent = 'Войти';
+        }
+    });
+
+    logoutAdminBtn.addEventListener('click', async () => {
+        await signOut(auth);
+    });
+
+    // Отправка заказа пользователем
+    const orderForm = document.getElementById('orderForm');
+    const submitBtn = document.getElementById('submitBtn');
+    const progressWrap = document.getElementById('progressWrap');
+    const progressFill = document.getElementById('progressFill');
+    const statusText = document.getElementById('statusText');
+    const userAlert = document.getElementById('userAlert');
+
+    orderForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const name = document.getElementById('clientName').value.trim();
+        const contact = document.getElementById('clientContact').value.trim();
+        const product = document.getElementById('productSelect').value;
+        const comment = document.getElementById('orderComment').value.trim();
+        const files = document.getElementById('fileInput').files;
+
+        if (!files.length) return;
+
+        submitBtn.disabled = true;
+        userAlert.style.display = 'none';
+        progressWrap.style.display = 'block';
+        progressFill.style.width = '0%';
+
+        try {
+            const uploadedFiles = [];
+            const folderId = Date.now() + '_' + Math.random().toString(36).substring(2, 7);
+
+            for (let i = 0; i < files.length; i++) {
+                const file = files[i];
+                const storagePath = `orders/${folderId}/${file.name}`;
+                const storageRef = ref(storage, storagePath);
+
+                statusText.textContent = `Загрузка файла ${i + 1} из ${files.length}: ${file.name}...`;
+
+                const downloadURL = await new Promise((resolve, reject) => {
+                    const uploadTask = uploadBytesResumable(storageRef, file);
+                    uploadTask.on('state_changed',
+                        (snapshot) => {
+                            const fileProgress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+                            const totalProgress = ((i + fileProgress / 100) / files.length) * 100;
+                            progressFill.style.width = Math.round(totalProgress) + '%';
+                        },
+                        (error) => reject(error),
+                        async () => {
+                            const url = await getDownloadURL(uploadTask.snapshot.ref);
+                            resolve(url);
+                        }
+                    );
+                });
+
+                uploadedFiles.push({
+                    name: file.name,
+                    url: downloadURL,
+                    path: storagePath,
+                    sizeMB: (file.size / (1024 * 1024)).toFixed(2)
+                });
+            }
+
+            statusText.textContent = 'Сохранение заявки...';
+
+            await addDoc(collection(db, 'orders'), {
+                name,
+                contact,
+                product,
+                comment,
+                files: uploadedFiles,
+                createdAt: serverTimestamp(),
+                dateStr: new Date().toLocaleString('ru-RU')
+            });
+
+            orderForm.reset();
+            progressWrap.style.display = 'none';
+            userAlert.className = 'alert alert-success';
+            userAlert.textContent = 'Заказ успешно отправлен! Оригиналы файлов получены без сжатия. Мы скоро свяжемся с вами.';
+            userAlert.style.display = 'block';
+        } catch (err) {
+            console.error(err);
+            progressWrap.style.display = 'none';
+            userAlert.className = 'alert alert-error';
+            userAlert.textContent = 'Ошибка при отправке. Проверьте настройки Firebase или правила доступа.';
+            userAlert.style.display = 'block';
+        } finally {
+            submitBtn.disabled = false;
+        }
+    });
+
+    // Загрузка списка заказов в админке
+    document.getElementById('refreshOrdersBtn').addEventListener('click', loadOrders);
+
+    async function loadOrders() {
+        const ordersList = document.getElementById('ordersList');
+        ordersList.innerHTML = 'Загрузка заказов...';
+
+        try {
+            const q = query(collection(db, 'orders'), orderBy('createdAt', 'desc'));
+            const querySnapshot = await getDocs(q);
+
+            if (querySnapshot.empty) {
+                ordersList.innerHTML = '<p style="color: #666;">Пока нет ни одного заказа.</p>';
+                return;
+            }
+
+            ordersList.innerHTML = '';
+            querySnapshot.forEach((docSnap) => {
+                const data = docSnap.data();
+                const card = document.createElement('div');
+                card.className = 'order-card';
+
+                let filesHtml = '';
+                if (data.files && data.files.length) {
+                    filesHtml = data.files.map(f => 
+                        `<a href="${f.url}" target="_blank" download="${f.name}" class="file-link">Скачать: ${f.name} (${f.sizeMB} МБ)</a>`
+                    ).join('');
+                }
+
+                card.innerHTML = `
+                    <div class="order-top">
+                        <div>
+                            <div class="order-title">${escapeHtml(data.name)} — ${escapeHtml(data.contact)}</div>
+                            <div class="order-date">${escapeHtml(data.dateStr || '')}</div>
+                        </div>
+                        <button class="btn-danger" data-id="${docSnap.id}">Удалить</button>
+                    </div>
+                    <div class="order-row"><strong>Изделие:</strong> ${escapeHtml(data.product)}</div>
+                    ${data.comment ? `<div class="order-row"><strong>Комментарий:</strong> ${escapeHtml(data.comment)}</div>` : ''}
+                    <div class="file-list">${filesHtml}</div>
+                `;
+
+                const delBtn = card.querySelector('.btn-danger');
+                delBtn.addEventListener('click', async () => {
+                    if (!confirm('Удалить этот заказ и его файлы из облака?')) return;
+                    delBtn.disabled = true;
+                    delBtn.textContent = 'Удаление...';
+                    try {
+                        if (data.files) {
+                            for (const f of data.files) {
+                                if (f.path) {
+                                    await deleteObject(ref(storage, f.path)).catch(() => {});
+                                }
+                            }
+                        }
+                        await deleteDoc(doc(db, 'orders', docSnap.id));
+                        card.remove();
+                    } catch (e) {
+                        alert('Не удалось удалить заказ');
+                        delBtn.disabled = false;
+                        delBtn.textContent = 'Удалить';
+                    }
+                });
+
+                ordersList.appendChild(card);
+            });
+        } catch (err) {
+            console.error(err);
+            ordersList.innerHTML = '<div class="alert alert-error" style="display:block;">Ошибка загрузки заказов. Убедитесь, что в Firebase включен Authentication и применены правила.</div>';
+        }
+    }
+
+    function escapeHtml(str) {
+        if (!str) return '';
+        return str.replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+</script>
+</body>
+</html>
